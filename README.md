@@ -1,5 +1,7 @@
 # Rim Prison
 
+**[Subscribe on the Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3846887757)**
+
 > **Proof of concept, work in progress. AI-generated.** The code, tests, art and most of these docs were written by AI
 > coding agents (Claude via Claude Code, with reviews by Claude and GPT models), directed by one person. It passes
 > automated in-game tests in a headless harness, but it has not had a line-by-line human review. Use it on a copy of your save. How it was made and tested, and what was not tested:
