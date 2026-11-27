@@ -28,6 +28,10 @@ namespace RimPrison
         public bool Protected => statePosted || role is { warden: true };
         /// <summary>The warden's abilities are ready again at these ticks (-1: ready): addressing the canteen, walking a wing, a word with an inmate.</summary>
         public int addressReadyTick = -1, walkReadyTick = -1, wordReadyTick = -1;
+        /// <summary>A word of the warden's with this officer (see <see cref="StaffWord"/>): the last one's tick, the last praise, the talk of a burnout (the roll is made once for each burnout: it was spent when this is not before <see cref="burnoutIgnoredTick"/>). -1: never, and a never-used tick never blocks.</summary>
+        public int wardenWordTick = -1, praiseTick = -1, burnoutTalkedTick = -1;
+        /// <summary>The reprimand's signal (see <see cref="ComplaintSystem.ReprimandOffered"/>): the upheld count when the warden last reprimanded them, and when the count last went up (-1: never).</summary>
+        public int upheldCountAtLastReprimand, lastUpheldRiseTick = -1;
         /// <summary>Known to the warden (caught, convicted or turned).</summary>
         public bool exposedCorrupt;
         /// <summary>Hidden 0..100 (-1: not rolled yet); fixers approach staff below 65.</summary>
@@ -173,6 +177,11 @@ namespace RimPrison
             Scribe_Values.Look(ref addressReadyTick, "rpAddressReady", -1);
             Scribe_Values.Look(ref walkReadyTick, "rpWalkReady", -1);
             Scribe_Values.Look(ref wordReadyTick, "rpWordReady", -1);
+            Scribe_Values.Look(ref wardenWordTick, "rpWardenWord", -1);
+            Scribe_Values.Look(ref praiseTick, "rpPraise", -1);
+            Scribe_Values.Look(ref burnoutTalkedTick, "rpBurnoutTalked", -1);
+            Scribe_Values.Look(ref upheldCountAtLastReprimand, "rpUpheldAtReprimand");
+            Scribe_Values.Look(ref lastUpheldRiseTick, "rpLastUpheldRise", -1);
             Scribe_Deep.Look(ref formerPast, "rpFormerPast");
             Scribe_Values.Look(ref kinAsked, "rpKinAsked");
             Scribe_Values.Look(ref kinKeepOff, "rpKinKeepOff");
@@ -207,6 +216,7 @@ namespace RimPrison
             foreach (string kin in Kin.Lines(Pawn)) line += "\n" + kin;
             if (kinKeepOff) line += "\n" + "RP_StaffKeptOff".Translate();
             if (UnitOfficers.RecordLine(this) is { } unit) line += "\n" + unit;
+            if (StaffWords.BurnoutLine(Pawn, this) is { } burnout) line += "\n" + burnout;
             if (statePosted) line += "\n" + "RP_StaffStatePosted".Translate();
             if (role is { warden: true }) line += "\n" + "RP_StaffWarden".Translate();
             if (doubleAgent) line += "\n" + "RP_StaffDoubleAgent".Translate();

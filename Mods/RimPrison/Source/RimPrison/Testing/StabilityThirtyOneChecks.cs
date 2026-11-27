@@ -434,35 +434,60 @@ namespace RimPrison
         /// A plague near its lethal severity, days at home, comes back alive and not past the stage that threatens their life (they were not given what would have killed them, nor what would have them down at the gate), and has
         /// moved as the immunity's turn gives: held at the stage's edge while it is not full, then down at the immune rate. The time is derived from the pawn's own gain of immunity (full after about 10 to 40 hours, then 20 more),
         /// so a slow or a quick one gives the same. Fails without the healing (nothing moved) and without the clamp (the severity went past what the plague kills at: a death at home).
+        /// And (stability round 36) a wimp, down from pain at a stage that is no threat to life and does not touch another man (their threshold 0.3 where the pain of the plague's second stage is 0.35), who leaves at the first stage comes
+        /// back held under the second: the stages say nothing of who they down. Fails without the pawn's own pain in the clamp (held under the life-threatening stage, the wimp came back down).
         /// </summary>
         private static void CheckHomePlagueNearLethal(Map map)
         {
-            const string check = "a plague near lethal";
-            Guarded("stability 31: a plague near lethal comes back alive from home", map, r =>
+            CheckHomePlague(map, "stability 31: a plague near lethal comes back alive from home", "a plague near lethal", 0.88f, wimp: false);
+            CheckHomePlague(map, "stability 36: a plague at home does not bring a wimp back down", "a plague on a wimp", 0.5f, wimp: true);
+        }
+
+        private static void CheckHomePlague(Map map, string name, string check, float start, bool wimp)
+        {
+            Guarded(name, map, r =>
             {
                 HediffDef plague = DefDatabase<HediffDef>.GetNamedSilentFail("Plague");
-                if (plague == null)
+                TraitDef wimpDef = DefDatabase<TraitDef>.GetNamedSilentFail("Wimp");
+                if (plague == null || wimp && wimpDef == null)
                 {
-                    RPLog.Message("[RimPrison:test] stability 31: no plague def, the plague not checked");
+                    RPLog.Message($"[RimPrison:test] stability 31: no plague def{(wimp ? " or no wimp trait" : "")}, the plague not checked ({check})");
                     return;
                 }
                 Pawn p = S31Guard(map, r);
+                // (Whatever they were made with that moves their pain is taken off: the guard is the same for each run of the check, and the wimp is the one thing that differs.)
+                foreach (Trait t in p.story.traits.allTraits.ToList()) p.story.traits.RemoveTrait(t);
+                if (wimp) p.story.traits.GainTrait(new Trait(wimpDef, 0, true));
+                float threshold = p.GetStatValue(StatDefOf.PainShockThreshold);
+                if (wimp && threshold > 0.5f)
+                {
+                    RPLog.Message($"[RimPrison:test] stability 36: a wimp's pain shock threshold is {threshold:F2} (under 0.5 expected), the wimp not checked");
+                    return;
+                }
                 Hediff h = HediffMaker.MakeHediff(plague, p);
-                h.Severity = 0.88f;
+                h.Severity = start;
                 p.health.AddHediff(h);
                 p.health.immunity.TryAddImmunityRecord(plague, plague);
                 ImmunityRecord rec = p.health.immunity.ImmunityListForReading.Find(x => x.hediffDef == plague);
                 HediffComp_Immunizable comp = h.TryGetComp<HediffComp_Immunizable>();
                 float threat = plague.stages.First(s => s.lifeThreatening).minSeverity;
+                // The stage that would have this pawn down, from the stages' own pain against their threshold (nothing else is on them): the life-threatening one or the first whose pain is past it. The product reads
+                // no stage's pain: it asks the pawn.
+                float edge = plague.stages.Where(s => s.minSeverity > start && (s.lifeThreatening || s.painOffset >= threshold)).Min(s => s.minSeverity);
                 if (rec == null || comp == null || h.Severity >= threat)
                 {
                     S31Fail(check, $"premise: no immunity record or immunizable comp, or a plague at {h.Severity:F2} is already life threatening (from {threat:F2})");
                     return;
                 }
+                if (p.Downed)
+                {
+                    RPLog.Message($"[RimPrison:test] stability 31: this guard is down with a plague at {start:F2} already (pain {p.health.hediffSet.PainTotal:F2}, threshold {threshold:F2}), the plague not checked ({check})");
+                    return;
+                }
                 float perTick = rec.ImmunityChangePerTick(p, true, h) * VanillaRestingImmunity;
                 if (perTick <= 0f)
                 {
-                    RPLog.Message("[RimPrison:test] stability 31: this guard gains no immunity to a plague, the plague not checked");
+                    RPLog.Message($"[RimPrison:test] stability 31: this guard gains no immunity to a plague, the plague not checked ({check})");
                     return;
                 }
                 // Full after toFull ticks (at most 40 hours: from the immunity they start with), and 20 hours more at home.
@@ -470,17 +495,18 @@ namespace RimPrison
                 rec.immunity = Mathf.Clamp01(1f - perTick * toFull);
                 int fullStep = Mathf.CeilToInt(toFull / (float)S31Hour), hours = fullStep + 20;
                 // (Held at the stage's edge, a margin under it, while not immune; down at the immune rate for the steps after the one that filled it.)
-                float want = threat - 0.001f + comp.Props.severityPerDayImmune * (hours - fullStep) / 24f;
+                float want = edge - 0.001f + comp.Props.severityPerDayImmune * (hours - fullStep) / 24f;
                 bool back = S31Commute(map, p, hours, check);
                 if (!back && !p.Dead) return;
                 if (p.Dead || !p.health.hediffSet.hediffs.Contains(h))
                 {
-                    S31Fail(check, $"a plague at 0.88 for {hours} hours at home: dead {p.Dead}, still on them {p.health.hediffSet.hediffs.Contains(h)} (alive and ill expected)");
+                    S31Fail(check, $"a plague at {start:F2} for {hours} hours at home: dead {p.Dead}, still on them {p.health.hediffSet.hediffs.Contains(h)} (alive and ill expected)");
                     return;
                 }
                 if (h.Severity >= threat || h.Severity >= plague.lethalSeverity || rec.immunity < 0.9999f || Mathf.Abs(h.Severity - want) > 0.02f)
-                    S31Fail(check, $"a plague at 0.88 for {hours} hours at home: severity {h.Severity:F3} ({want:F3} expected, under the life-threatening stage at {threat:F2}), immunity {rec.immunity:F3} (full expected)");
-                if (p.Downed) S31Fail(check, $"the guard came back from {hours} hours at home with a plague downed");
+                    S31Fail(check, $"a plague at {start:F2} for {hours} hours at home: severity {h.Severity:F3} ({want:F3} expected, under the stage at {edge:F2} that would have them down; the life-threatening one is at {threat:F2}), immunity {rec.immunity:F3} (full expected)");
+                if (p.Downed)
+                    S31Fail(check, $"the guard came back from {hours} hours at home with a plague downed (severity {h.Severity:F3}, pain {p.health.hediffSet.PainTotal:F2} against a threshold of {p.GetStatValue(StatDefOf.PainShockThreshold):F2}, consciousness {p.health.capacities.GetLevel(PawnCapacityDefOf.Consciousness):F2}, moving {p.health.capacities.GetLevel(PawnCapacityDefOf.Moving):F2})");
             });
         }
 

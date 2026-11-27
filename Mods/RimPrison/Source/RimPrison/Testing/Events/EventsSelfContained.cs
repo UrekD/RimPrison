@@ -562,6 +562,16 @@ namespace RimPrison
                 CheckStaffHealAtHome(map);
             }
 
+            private void EvStaffWord()
+            {
+                // A word with an officer, and the officers who ask (StaffWordChecks.cs): the burnout ask (through the decision, the line, the Staff tab's tip, the HUD, "Go", not lapsing by the clock), the burnout talk (a forced
+                // success ends the window and the control resigns, a failure spends the roll and closes the request, once for each burnout), praise (once a week, refused in the window, day zero), the reprimand (after a rise in the
+                // upheld count, once for each, not after a fade), the asks by their triggers (passed over by "not now", the seventh night, back from an injury at the return and at the answer, none at home until they arrive),
+                // the asks' lifecycle (rank, the clock, a fired officer, the day's word allowed once, the memory for being heard), what's wrong, who can be spoken to. The talk on real ticks (the paired job, a talk cut off) is
+                // in AutoTest.CheckStaffWordTickedOnce, after the burst. The round trip through a save is in the saveload plan.
+                CheckStaffWord(map);
+            }
+
             private void EvLastDay()
             {
                 // The last day on death row (LastDayChecks.cs): the case waits for the warden (no carry, no per-diem, one fine a day, the alerts), authorising sets the night, the one stay and its hearing, the last evening

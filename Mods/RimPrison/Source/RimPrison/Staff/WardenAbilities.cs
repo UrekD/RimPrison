@@ -69,10 +69,16 @@ namespace RimPrison
                     canTargetPawns = true,
                     canTargetBuildings = false,
                     canTargetItems = false,
-                    validator = t => t.Thing is Pawn p && CanTalkTo(p),
+                    validator = t => t.Thing is Pawn p && (CanTalkTo(p) || StaffWords.CanTalkTo(p)),
                 }, target =>
                 {
                     if (target.Thing is not Pawn inmate) return;
+                    // (A member of staff has their own words: see StaffWords.)
+                    if (StaffWords.CanTalkTo(inmate))
+                    {
+                        StaffWords.OpenMenu(warden, inmate);
+                        return;
+                    }
                     var options = new List<FloatMenuOption>();
                     foreach (WordOption o in WardenSystem.WordOptions(warden, inmate))
                     {
@@ -136,6 +142,22 @@ namespace RimPrison
         public static bool Word(Pawn warden, Pawn inmate, WardenWord kind)
         {
             Job job = JobMaker.MakeJob(RPWardenDefOf.RP_WardenWord, inmate);
+            job.count = (int)kind;
+            return Go(warden, job);
+        }
+
+        /// <summary>A word with a member of staff (its own job: the inmates' word turns staff away, see <see cref="StaffWords"/>).</summary>
+        public static bool WordWithStaff(Pawn warden, Pawn officer, StaffWord kind)
+        {
+            // (The menu was opened some time ago: the warden's readiness - the shared cooldown, down, held, at another ability - and the officer's are asked again, as the gizmo asks them.)
+            string why = warden.GetComp<CompStaff>() is { } sc ? WardenSystem.Unready(warden, sc.wordReadyTick) : "RP_WardenWhy_Away".Translate().Resolve();
+            if (why == null && (!StaffWords.CanTalkTo(officer) || StaffWords.CalledAway(officer))) why = "RP_Ask_CannotTalk".Translate(officer.LabelShort).Resolve();
+            if (why != null)
+            {
+                Messages.Message(why, warden, MessageTypeDefOf.RejectInput, historical: false);
+                return false;
+            }
+            Job job = JobMaker.MakeJob(RPStaffWordDefOf.RP_WardenWordStaff, officer);
             job.count = (int)kind;
             return Go(warden, job);
         }

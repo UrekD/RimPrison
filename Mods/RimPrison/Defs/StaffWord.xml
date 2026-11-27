@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- A word with an officer, and the officers who ask (Staff/StaffWord.cs). -->
+  <JobDef>
+    <defName>RP_WardenWordStaff</defName>
+    <driverClass>RimPrison.JobDriver_WardenWordStaff</driverClass>
+    <reportString>having a word with TargetA.</reportString>
+    <casualInterruptible>false</casualInterruptible>
+  </JobDef>
+  <!-- The officer's half: they stand and face the warden while the word is said. Not a casual job (nothing from the work list turns them away). The think tree is not asked during a long job, so the job itself looks for the alarm the guard would be sent to (every 30 ticks) and ends on it, and on the officer being downed, drafted, in a mental state or on leave. -->
+  <JobDef>
+    <defName>RP_HearTheWarden</defName>
+    <driverClass>RimPrison.JobDriver_HearTheWarden</driverClass>
+    <reportString>hearing the warden out.</reportString>
+    <casualInterruptible>false</casualInterruptible>
+  </JobDef>
+
+  <ThoughtDef>
+    <defName>RP_PraisedByWarden</defName>
+    <durationDays>3</durationDays>
+    <stackLimit>1</stackLimit>
+    <stages><li><label>praised by the warden</label><description>The warden took me aside and said I was doing good work. It is nice to be noticed.</description><baseMoodEffect>6</baseMoodEffect></li></stages>
+  </ThoughtDef>
+  <ThoughtDef>
+    <defName>RP_ReprimandedByWarden</defName>
+    <durationDays>2</durationDays>
+    <stackLimit>1</stackLimit>
+    <stages><li><label>reprimanded by the warden</label><description>The warden told me, to my face, what the complaint said. I know what I did.</description><baseMoodEffect>-4</baseMoodEffect></li></stages>
+  </ThoughtDef>
+  <ThoughtDef>
+    <defName>RP_HeardByWarden</defName>
+    <durationDays>3</durationDays>
+    <stackLimit>1</stackLimit>
+    <stages><li><label>heard by the warden</label><description>I asked to see the warden, and the warden came. That counts for something.</description><baseMoodEffect>4</baseMoodEffect></li></stages>
+  </ThoughtDef>
+</Defs>

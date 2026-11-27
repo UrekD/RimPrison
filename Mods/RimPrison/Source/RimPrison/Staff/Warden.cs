@@ -48,7 +48,7 @@ namespace RimPrison
     /// <summary>
     /// The warden on the floor (gap analysis 4, section 1.5): the player's own presence in the prison, a member of staff with the role <c>RP_Warden</c> who is protected where the state's
     /// chief is (never let go, sent home, put on a shift, retrained or led astray: see <see cref="CompStaff.Protected"/>) and who does three things the warden orders, each with a cooldown
-    /// that is saved on the staff record: address the canteen (calm or firm), walk a wing, have a word with an inmate (see <see cref="WardenAbilities"/>). The price is the risk: the one a
+    /// that is saved on the staff record: address the canteen (calm or firm), walk a wing, have a word with an inmate or an officer (see <see cref="WardenGizmos"/>, <see cref="StaffWords"/>). The price is the risk: the one a
     /// riot would like to get hold of (the hostage-takers take the warden before anyone else they can reach, and a crisis over the warden is the worst there is: see
     /// <see cref="HostageCrisis"/>), and a blow to them is a letter. A warden who dies is replaced by the state after <see cref="SuccessionDays"/> days, and a prison that has none (an old
     /// save) is given one by the same path after the same wait.
@@ -279,23 +279,30 @@ namespace RimPrison
 
         public static bool Retiring(Pawn p) => p.CurJobDef == RPWardenDefOf.RP_WardenRetire;
 
-        public static bool DoingAbility(Pawn p) => p.CurJobDef == RPWardenDefOf.RP_WardenAddress || p.CurJobDef == RPWardenDefOf.RP_WardenWalk || p.CurJobDef == RPWardenDefOf.RP_WardenWord;
+        public static bool DoingAbility(Pawn p) => p.CurJobDef == RPWardenDefOf.RP_WardenAddress || p.CurJobDef == RPWardenDefOf.RP_WardenWalk || p.CurJobDef == RPWardenDefOf.RP_WardenWord
+            || p.CurJobDef == RPStaffWordDefOf.RP_WardenWordStaff;
 
         /// <summary>Hours until the tick (rounded up, at least one).</summary>
         private static string HoursUntil(int tick) => Mathf.Max(1, Mathf.CeilToInt((tick - Find.TickManager.TicksGame) / (float)GenDate.TicksPerHour)).ToString();
 
-        /// <summary>Why the warden cannot start this ability now (a resolved phrase), or null: held, down, busy with another, or the cooldown is running.</summary>
-        public static string Unready(Pawn p, int readyTick)
+        /// <summary>Why the warden cannot start this ability now (a resolved phrase), or null: held, down, busy with another, or the cooldown is running. <paramref name="ownJob"/>: the ability's own job, which is not "busy" (asked of a warden who is at it).</summary>
+        public static string Unready(Pawn p, int readyTick, JobDef ownJob = null)
         {
             if (p == null || !p.Spawned || p.Dead) return "RP_WardenWhy_Away".Translate();
             if (HostageCrisis.IsHeld(p)) return "RP_WardenWhy_Held".Translate();
             if (p.Downed || p.InMentalState) return "RP_WardenWhy_Down".Translate();
-            if (DoingAbility(p)) return "RP_WardenWhy_Busy".Translate();
+            if (DoingAbility(p) && p.CurJobDef != ownJob) return "RP_WardenWhy_Busy".Translate();
             if (readyTick > Find.TickManager.TicksGame) return "RP_WardenWhy_Cooldown".Translate(HoursUntil(readyTick));
             return null;
         }
 
         private static void StartCooldown(CompStaff sc, ref int field, int hours) => field = Find.TickManager.TicksGame + hours * GenDate.TicksPerHour;
+
+        /// <summary>A word with an officer was said (see <see cref="StaffWords.Say"/>): the cooldown it shares with the inmates' word starts.</summary>
+        public static void StartWordCooldown(Pawn warden)
+        {
+            if (warden.GetComp<CompStaff>() is { } sc) StartCooldown(sc, ref sc.wordReadyTick, WordCooldownHours);
+        }
 
         // ---- Address the canteen -------------------------------------------------------------------------------------------
 

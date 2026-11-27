@@ -22,6 +22,9 @@ namespace RimPrison
     {
         public const int LeaveDays = 3, DebtAdvance = 400, RetentionBonus = 600, SendOffCost = 250, VeteranDays = 12;
 
+        /// <summary>A burnout warning that was ignored runs this many days: the officer resigns at the first midnight in them with their mood under <see cref="StaffCareers.BurntOutBelow"/> (see <see cref="Daily"/>, <see cref="StaffWords.InBurnoutWindow"/>).</summary>
+        public const int BurnoutWindowDays = 4;
+
         /// <summary>Permanent staff on site (no riot police, no one already leaving or away).</summary>
         public static IEnumerable<Pawn> OnSite(Map map) =>
             map.mapPawns.FreeColonistsSpawned.Where(p => p.GetComp<CompStaff>() is { role: not null, leaveAtTick: < 0 } sc && !OnLeave(sc) && !CorruptionSystem.Suspended(sc));
@@ -55,7 +58,7 @@ namespace RimPrison
             {
                 CompStaff sc = p.GetComp<CompStaff>();
                 if (sc.burnoutIgnoredTick < 0 || sc.Protected || !StaffCareers.Available(sc) || HostageCrisis.IsHeld(p)) continue;
-                if (now - sc.burnoutIgnoredTick > 4 * GenDate.TicksPerDay)
+                if (now - sc.burnoutIgnoredTick > BurnoutWindowDays * GenDate.TicksPerDay)
                 {
                     sc.burnoutIgnoredTick = -1;
                     continue;
@@ -114,6 +117,8 @@ namespace RimPrison
                 default:
                     sc.burnoutIgnoredTick = Find.TickManager.TicksGame;
                     p.needs?.mood?.thoughts.memories.TryGainMemory(RPStaffLifeDefOf.RP_LeftToSink);
+                    // (The window is open, whether the letter was ignored or timed out: an officer on site asks to see the warden, one at home when they next come in.)
+                    StaffWords.Notify_BurnoutWindow(p, sc);
                     break;
             }
         }

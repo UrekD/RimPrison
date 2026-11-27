@@ -25,12 +25,28 @@ namespace RimPrison
         Rumour,
     }
 
-    /// <summary>One inmate asking to see the warden: who (by id), why, and since when. Saved in <see cref="PrisonMap.asks"/>.</summary>
+    /// <summary>Why an officer asks to see the warden (the order is the rank, as for inmates: burnout first, see <see cref="WardenAsks.RaiseStaff"/>).</summary>
+    public enum StaffAskReason : byte
+    {
+        /// <summary>The burnout warning was ignored and the countdown is running (<see cref="StaffWords.InBurnoutWindow"/>).</summary>
+        Burnout,
+        /// <summary>Back on site after an injury, the case answered (<see cref="HurtOnDuty.ReadyForBackAsk"/>).</summary>
+        BackFromInjury,
+        /// <summary>The warden said "not now" to their promotion (<see cref="PromotionDecision"/>).</summary>
+        PassedOver,
+        /// <summary>A run of night shifts that has gone on too long (<see cref="Roster.NightsAgainAfter"/>).</summary>
+        Nights,
+    }
+
+    /// <summary>One inmate (or, with <see cref="staff"/>, one officer) asking to see the warden: who (by id), why, and since when. Saved in <see cref="PrisonMap.asks"/>.</summary>
     public class WardenAsk : IExposable
     {
         public int inmateId = -1;
         public WardenAskReason reason;
         public int tick = -1;
+        /// <summary>A member of staff asking (<see cref="inmateId"/> is theirs, <see cref="staffReason"/> is why and <see cref="reason"/> is not read). Old entries are inmates'.</summary>
+        public bool staff;
+        public StaffAskReason staffReason;
         /// <summary>
         /// For a request about the talk: the wing and the kind of the rumour it was made for, with <see cref="tick"/> (its start) what ties it to that rumour alone (<see cref="WardenAsks.RumourOf"/>): rumours of two wings can
         /// start in the same tick (a strike, a food scare), and a worse one can replace theirs in the tick it started. Null and -1 for a request saved without them (the tick alone ties it, as it did) and for any other reason.
@@ -43,13 +59,15 @@ namespace RimPrison
             Scribe_Values.Look(ref inmateId, "id", -1);
             Scribe_Values.Look(ref reason, "reason");
             Scribe_Values.Look(ref tick, "tick", -1);
+            Scribe_Values.Look(ref staff, "staff");
+            Scribe_Values.Look(ref staffReason, "staffReason");
             Scribe_Defs.Look(ref rumourLevel, "rumourLevel");
             Scribe_Values.Look(ref rumourKind, "rumourKind", -1);
         }
 
         public WardenAsk Copy() => (WardenAsk)MemberwiseClone();
 
-        public string Describe() => $"{inmateId}:{reason}:{tick}:{rumourLevel?.defName}:{rumourKind}";
+        public string Describe() => staff ? $"{inmateId}:staff-{staffReason}:{tick}" : $"{inmateId}:{reason}:{tick}:{rumourLevel?.defName}:{rumourKind}";
     }
 
     /// <summary>
@@ -71,7 +89,10 @@ namespace RimPrison
 
         private static int Now => Find.TickManager.TicksGame;
 
-        public static bool Lapsed(WardenAsk a, int now) => now - a.tick >= LapseTicks || now < a.tick;
+        /// <summary>
+        /// Lapsed: a day has passed (an officer's burnout request does not lapse by the clock: it is open as long as the countdown runs and the talk is not spent, see <see cref="StaffWords"/>).
+        /// </summary>
+        public static bool Lapsed(WardenAsk a, int now) => now < a.tick || (now - a.tick >= LapseTicks && !(a.staff && a.staffReason == StaffAskReason.Burnout));
 
         /// <summary>The live request of an inmate on the map, or null (a short list: one per inmate at most).</summary>
         public static WardenAsk Of(PrisonMap pm, int inmateId)
@@ -86,6 +107,9 @@ namespace RimPrison
 
         public static WardenAsk Of(Pawn p) => p?.MapHeld is { } map ? Of(PrisonMap.Of(map), p.thingIDNumber) : null;
 
+        /// <summary>The live request of this officer, or null.</summary>
+        public static WardenAsk OfStaff(Pawn p) => Of(p) is { staff: true } a ? a : null;
+
         /// <summary>Whether the inmate has asked since <paramref name="tick"/> (a word that day does not stop the warden answering a request made after it).</summary>
         public static bool AskedSince(Pawn p, int tick) => Of(p) is { } a && a.tick > tick;
 
@@ -97,7 +121,9 @@ namespace RimPrison
         {
             if (p?.MapHeld is not { IsPlayerHome: true } map || PrisonMap.Of(map) is not { } pm || p.Inmate() == null || !InmateUtility.IsActiveInmate(p)) return false;
             int now = Now;
-            pm.asks.RemoveAll(a => a.inmateId == p.thingIDNumber && Lapsed(a, now));
+            DropLapsed(pm, p, now);
+            // (An officer's request still open for one who is an inmate now - arrested within the hour: it is theirs no more, and the inmate's takes its place.)
+            if (Of(pm, p.thingIDNumber) is { staff: true } was) pm.asks.Remove(was);
             if (Of(pm, p.thingIDNumber) is { } had)
             {
                 if (reason > had.reason) return false;
@@ -107,6 +133,47 @@ namespace RimPrison
             }
             pm.asks.Add(new WardenAsk { inmateId = p.thingIDNumber, reason = reason, tick = now, rumourLevel = rumour?.level, rumourKind = rumour == null ? -1 : (int)rumour.kind });
             return true;
+        }
+
+        /// <summary>
+        /// An officer asks to see the warden (the word answers it, see <see cref="AnswerStaff"/>). One request for each: a reason as serious as the one they have or less is not added (the same reason starts its
+        /// day again), a more serious one takes its place. Only for an officer on site (see <see cref="StaffWords.CanAsk"/>). Returns whether the queue changed.
+        /// </summary>
+        public static bool RaiseStaff(Pawn p, StaffAskReason reason)
+        {
+            if (!StaffWords.CanAsk(p) || PrisonMap.Of(p.MapHeld) is not { } pm) return false;
+            int now = Now;
+            DropLapsed(pm, p, now);
+            if (Of(pm, p.thingIDNumber) is { } had)
+            {
+                if (!had.staff || reason > had.staffReason) return false;
+                // (The injury's request is a day from its first raise, however many times the officer is asked about it again - a shift, an hour's pass: it is kept while they cannot be asked, see Prune, and lapses with the clock.)
+                if (reason == had.staffReason && reason == StaffAskReason.BackFromInjury) return false;
+                (had.staffReason, had.tick) = (reason, now);
+                return true;
+            }
+            pm.asks.Add(new WardenAsk { inmateId = p.thingIDNumber, staff = true, staffReason = reason, tick = now });
+            return true;
+        }
+
+        /// <summary>This pawn's requests that lapsed go, and what a lapsed one was about is spent (see <see cref="Closed"/>).</summary>
+        private static void DropLapsed(PrisonMap pm, Pawn p, int now)
+        {
+            for (int i = pm.asks.Count - 1; i >= 0; i--)
+                if (pm.asks[i].inmateId == p.thingIDNumber && Lapsed(pm.asks[i], now))
+                {
+                    Closed(p, pm.asks[i]);
+                    pm.asks.RemoveAt(i);
+                }
+        }
+
+        /// <summary>
+        /// An officer's request ended by the clock or by an answer: the injury's one is spent for the case (<see cref="HurtOnDuty.Notify_BackAskClosed"/>). A request dropped because it was outranked or
+        /// moot is not (the injury's own, while the officer is employed, is neither dropped nor restarted when they cannot be asked: it lapses by the clock, see <see cref="Prune"/>): what it was about still stands, and is raised again (see <see cref="StaffWords.HourlyRaise"/>).
+        /// </summary>
+        private static void Closed(Pawn officer, WardenAsk a)
+        {
+            if (a is { staff: true, staffReason: StaffAskReason.BackFromInjury } && officer?.GetComp<CompStaff>() is { } sc) HurtOnDuty.Notify_BackAskClosed(sc);
         }
 
         private static readonly Dictionary<int, Pawn> byId = new Dictionary<int, Pawn>();
@@ -120,8 +187,9 @@ namespace RimPrison
             // (Intel draws this every frame: one pass over the inmates into a lookup, not a search per request.)
             byId.Clear();
             foreach (Pawn p in map.mapPawns.PrisonersOfColonySpawned) byId[p.thingIDNumber] = p;
+            foreach (Pawn p in map.mapPawns.FreeColonistsSpawned) byId[p.thingIDNumber] = p;
             foreach (WardenAsk a in pm.asks)
-                if (!Lapsed(a, now) && byId.TryGetValue(a.inmateId, out Pawn p) && !p.Dead && InmateUtility.IsActiveInmate(p)) live.Add((a, p));
+                if (!Lapsed(a, now) && byId.TryGetValue(a.inmateId, out Pawn p) && !p.Dead && (a.staff ? StaffWords.CanAsk(p) : InmateUtility.IsActiveInmate(p))) live.Add((a, p));
             byId.Clear();
             live.Sort((x, y) => x.Item1.tick.CompareTo(y.Item1.tick));
             return live;
@@ -130,17 +198,64 @@ namespace RimPrison
         /// <summary>The hours a request has left (at least 1 while it lives).</summary>
         public static int HoursLeft(WardenAsk a, int now) => Mathf.Max(1, Mathf.CeilToInt((a.tick + LapseTicks - now) / (float)GenDate.TicksPerHour));
 
+        /// <summary>The hours a request has left, an officer's burnout request by the countdown it is about (it does not lapse by the clock).</summary>
+        public static int HoursLeft(WardenAsk a, Pawn p, int now) =>
+            a.staff && a.staffReason == StaffAskReason.Burnout && p?.GetComp<CompStaff>() is { burnoutIgnoredTick: >= 0 } sc
+                ? Mathf.Max(1, Mathf.CeilToInt((sc.burnoutIgnoredTick + StaffLives.BurnoutWindowDays * GenDate.TicksPerDay - now) / (float)GenDate.TicksPerHour))
+                : HoursLeft(a, now);
+
         /// <summary>The hour: lapsed requests go, those of an inmate who is gone or no longer active, and those whose reason is over (the strike ended, the rumour ended, the letter answered...). A pass over a short list.</summary>
         public static void Hourly(Map map, PrisonMap pm)
         {
-            if (pm == null || pm.asks.Count == 0) return;
+            if (pm == null) return;
+            if (pm.asks.Count > 0) Prune(map, pm);
+            // (An officer on site whose burnout window runs, or who is back from an injury, and who has no request open asks: see StaffWords.HourlyRaise. After the pruning: one who could not be talked to has none now.)
+            StaffWords.HourlyRaise(map, pm);
+        }
+
+        private static void Prune(Map map, PrisonMap pm)
+        {
             int now = Now;
-            // (One pass over the inmates into a lookup, as CourtUtil.FindInmate would find them, not a search of the prisoner list per request.)
+            // (One pass over the inmates into a lookup, as CourtUtil.FindInmate would find them, not a search of the prisoner list per request. The officers on site are in it too: one at home, let go or on leave has no request.)
             byId.Clear();
             foreach (Pawn p in map.mapPawns.PrisonersOfColony)
                 if (!p.Dead && !p.Destroyed && p.guest is { Released: false }) byId[p.thingIDNumber] = p;
-            pm.asks.RemoveAll(a => a == null || Lapsed(a, now) || !byId.TryGetValue(a.inmateId, out Pawn p) || !InmateUtility.IsActiveInmate(p) || p.Inmate() is not { } c || Moot(map, p, c, a));
+            foreach (Pawn p in map.mapPawns.FreeColonistsSpawned) byId[p.thingIDNumber] = p;
+            for (int i = pm.asks.Count - 1; i >= 0; i--)
+            {
+                WardenAsk a = pm.asks[i];
+                Pawn p = null;
+                if (a != null && !byId.TryGetValue(a.inmateId, out p) && a is { staff: true, staffReason: StaffAskReason.BackFromInjury }) p = AtHome(a.inmateId);
+                // (An officer who cannot be talked to now - asleep, on leave, downed, resting in bed - has no request: moot, and not spent. One that lapsed is spent. The injury's request is the exception: kept, out of sight, while
+                // the officer is employed, at home or not, so that it runs out by the clock a day after it was first raised and is not raised afresh at every shift: see HeldBack.)
+                bool drop = a == null || Lapsed(a, now)
+                    || (HeldBack(p, a) ? MootStaff(p, a) : p == null || (a.staff ? !StaffWords.CanAsk(p) || MootStaff(p, a) : !InmateUtility.IsActiveInmate(p) || p.Inmate() is not { } c || Moot(map, p, c, a)));
+                if (!drop) continue;
+                if (a != null && Lapsed(a, now)) Closed(p, a);
+                pm.asks.RemoveAt(i);
+            }
             byId.Clear();
+        }
+
+        /// <summary>The injury's request of an officer who is still employed: it stays in the queue while they cannot be asked (<see cref="Live"/> does not show it) and lapses a day after it was first raised.</summary>
+        private static bool HeldBack(Pawn p, WardenAsk a) =>
+            a is { staff: true, staffReason: StaffAskReason.BackFromInjury } && p is { Dead: false, Destroyed: false } && p.GetComp<CompStaff>() is { role: not null };
+
+        /// <summary>An officer at home (off shift, suspended), by id; null when they are not.</summary>
+        private static Pawn AtHome(int id)
+        {
+            if (PrisonGame.Instance?.home == null) return null;
+            foreach (Pawn p in PrisonGame.Instance.OffSite)
+                if (p.thingIDNumber == id) return p;
+            return null;
+        }
+
+        /// <summary>An officer's reason is over: the countdown ended or its talk was spent (the other three are only the clock's).</summary>
+        public static bool MootStaff(Pawn p, WardenAsk a)
+        {
+            if (a.staffReason != StaffAskReason.Burnout) return false;
+            CompStaff sc = p.GetComp<CompStaff>();
+            return sc == null || !StaffWords.InBurnoutWindow(sc) || StaffWords.RollSpent(sc);
         }
 
         /// <summary>The reason is over: what they wanted to see the warden about no longer stands.</summary>
@@ -213,6 +328,7 @@ namespace RimPrison
         /// <summary>What they want to see the warden about, in the words of Intel's row (only what the warden may know: a witness's case, not the threat; a debt the warden knows of; the rumour they asked about, not another).</summary>
         public static string ReasonText(Map map, Pawn p, CompInmate c, WardenAsk a)
         {
+            if (a.staff) return StaffWords.AskText(p, a);
             switch (a.reason)
             {
                 case WardenAskReason.Witness:
@@ -270,7 +386,7 @@ namespace RimPrison
             Map map = inmate?.MapHeld;
             PrisonMap pm = PrisonMap.Of(map);
             CompInmate c = inmate?.Inmate();
-            if (pm == null || c == null || warden == null || Of(pm, inmate.thingIDNumber) is not { } ask) return false;
+            if (pm == null || c == null || warden == null || Of(pm, inmate.thingIDNumber) is not { staff: false } ask) return false;
             pm.asks.Remove(ask);
             if (Moot(map, inmate, c, ask)) return false;
             string reason = ReasonText(map, inmate, c, ask);
@@ -288,6 +404,26 @@ namespace RimPrison
             string line = "RP_Ask_Answered".Translate(warden.LabelShort, inmate.LabelShort, reason).Resolve();
             Messages.Message(extra == null ? line : line + " " + extra, inmate, MessageTypeDefOf.PositiveEvent, historical: false);
             Story.Record(RPChronicleDefOf.RP_Chr_Staff, 1, "RP_Chr_AskAnswered".Translate(warden.LabelShort, inmate.LabelShort, reason), inmate, warden);
+            Answered++;
+            return true;
+        }
+
+        /// <summary>
+        /// The warden said a word to an officer who asked to see them: the request goes, and what it is about is answered. <paramref name="ask"/> and <paramref name="reason"/>: the request and its words as they were
+        /// before the word did its own (the burnout talk ends the very countdown that the request was about). The burnout request is answered only by "what's wrong?" (a praise leaves it open: it is about the
+        /// countdown, and the roll closes it); any other is answered by a word of any kind, with a small good memory for being heard (not for a reprimand, and not for one in the burnout window, who is not to be
+        /// cured by it). Returns whether a request was answered.
+        /// </summary>
+        public static bool AnswerStaff(Pawn warden, Pawn officer, StaffWord kind, WardenAsk ask, string reason, bool inBurnoutWindow)
+        {
+            PrisonMap pm = PrisonMap.Of(officer?.MapHeld);
+            if (pm == null || ask is not { staff: true } || !pm.asks.Contains(ask)) return false;
+            if (ask.staffReason == StaffAskReason.Burnout && kind != StaffWord.WhatsWrong) return false;
+            pm.asks.Remove(ask);
+            Closed(officer, ask);
+            if (kind != StaffWord.Reprimand && !inBurnoutWindow) officer.needs?.mood?.thoughts.memories.TryGainMemory(RPStaffWordDefOf.RP_HeardByWarden);
+            Messages.Message("RP_Ask_Answered".Translate(warden.LabelShort, officer.LabelShort, reason).Resolve(), officer, MessageTypeDefOf.PositiveEvent, historical: false);
+            Story.Record(RPChronicleDefOf.RP_Chr_Staff, 1, "RP_Chr_AskAnswered".Translate(warden.LabelShort, officer.LabelShort, reason), officer, warden);
             Answered++;
             return true;
         }
@@ -331,14 +467,33 @@ namespace RimPrison
         public static string GoUnready(Pawn warden, WardenAsk a, Pawn inmate, List<PrisonZoneDef> wings)
         {
             if (warden == null || warden.GetComp<CompStaff>() is not { } sc) return "RP_Rumour_NoWarden".Translate();
+            // (An officer: a word, and no walk. The warden goes to them, and what they can say is the staff's.)
+            if (a.staff) return StaffWords.CanTalkTo(inmate) ? WardenSystem.Unready(warden, sc.wordReadyTick) : "RP_Ask_CannotTalk".Translate(inmate.LabelShort).Resolve();
             if (a.reason == WardenAskReason.Rumour) return Rumours.WalkUnready(warden, inmate.Inmate()?.security, wings);
             if (!WardenGizmos.CanTalkTo(inmate)) return "RP_Ask_CannotTalk".Translate(inmate.LabelShort);
             return WardenSystem.Unready(warden, sc.wordReadyTick);
         }
 
+        /// <summary>What Intel's row for a request reads, apart from the drawing: their words, the hours left, why the "Go" is off (null: on) and the "Go"'s tip (the reason it is off, or what it does).</summary>
+        public static (string reason, int hours, string goWhy, string goTip) Row(Map map, Pawn warden, WardenAsk a, Pawn p, List<PrisonZoneDef> wings, int now)
+        {
+            string why = GoUnready(warden, a, p, wings);
+            string tip = why ?? (a.staff ? "RP_IntelAskGoStaffTip" : a.reason == WardenAskReason.Rumour ? "RP_IntelAskGoWalkTip" : "RP_IntelAskGoWordTip").Translate(p.LabelShort).Resolve();
+            return (ReasonText(map, p, p.Inmate(), a), HoursLeft(a, p, now), why, tip);
+        }
+
         /// <summary>Intel's "Go": the walk of their wing for a rumour; otherwise what the warden can say to them, to choose from (the word answers the request whatever it is).</summary>
         public static void Go(Pawn warden, WardenAsk a, Pawn inmate, List<PrisonZoneDef> wings)
         {
+            if (a.staff)
+            {
+                // (There is no walk to an officer: they are found, selected, and the word's menu opens.)
+                CameraJumper.TryJump(inmate);
+                Find.Selector.ClearSelection();
+                Find.Selector.Select(inmate, playSound: false, forceDesignatorDeselect: false);
+                StaffWords.OpenMenu(warden, inmate);
+                return;
+            }
             if (a.reason == WardenAskReason.Rumour)
             {
                 if (Rumours.WingZone(inmate.MapHeld, inmate.Inmate()?.security, wings) is { } zone) WardenOrders.Walk(warden, zone);
@@ -360,14 +515,14 @@ namespace RimPrison
         /// <summary>The HUD's line: how many ask to see the warden.</summary>
         public static string HudLine(int n) => n == 0 ? "RP_HudAsksNone".Translate().Resolve() : n == 1 ? "RP_HudAsksOne".Translate().Resolve() : "RP_HudAsks".Translate(n).Resolve();
 
-        /// <summary>The HUD line's tip: who asks and why (the first few), and the click.</summary>
+        /// <summary>The HUD line's tip: who asks (inmates and officers) and why (the first few), and the click.</summary>
         public static string HudTip(Map map, List<(WardenAsk ask, Pawn inmate)> live)
         {
             var sb = new System.Text.StringBuilder("RP_HudAsksTip".Translate(Mathf.RoundToInt(LapseTicks / (float)GenDate.TicksPerHour)).Resolve());
             if (live.Count > 0) sb.Append("\n");
             int now = Now;
             foreach ((WardenAsk a, Pawn p) in live.Take(6))
-                sb.Append("\n").Append("RP_Ask_TipLine".Translate(p.LabelShort, ReasonText(map, p, p.Inmate(), a), HoursLeft(a, now)).Resolve());
+                sb.Append("\n").Append("RP_Ask_TipLine".Translate(p.LabelShort, ReasonText(map, p, p.Inmate(), a), HoursLeft(a, p, now)).Resolve());
             if (live.Count > 6) sb.Append("\n").Append("RP_Ask_TipMore".Translate(live.Count - 6).Resolve());
             return sb.ToString();
         }

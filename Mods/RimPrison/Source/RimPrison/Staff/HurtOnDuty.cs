@@ -40,6 +40,11 @@ namespace RimPrison
         public int priorLeaveReason;
         /// <summary>When the injury's own entitlement to leave ends (the longest the case has set: never shortened): what "back on the next shift" is judged by, as the leave itself may run longer for another reason.</summary>
         public int injuryUntil = -1;
+        /// <summary>
+        /// The officer's request to see the warden on coming back after this case is spent: answered, or lapsed (once for each case, see <see cref="HurtOnDuty.ReadyForBackAsk"/>). A new case is not (false). A case saved before
+        /// this was kept has no key and loads true: an old case is not asked about on an ordinary commute after the update.
+        /// </summary>
+        public bool askedBack;
 
         public void ExposeData()
         {
@@ -54,9 +59,10 @@ namespace RimPrison
             Scribe_Values.Look(ref priorLeaveUntil, "priorLeaveUntil", -1);
             Scribe_Values.Look(ref priorLeaveReason, "priorLeaveReason");
             Scribe_Values.Look(ref injuryUntil, "injuryUntil", -1);
+            Scribe_Values.Look(ref askedBack, "askedBack", true);
         }
 
-        public string Describe() => $"{id}@{tick}/{attackerId}:{attackerName}/L{level}/A{answer}/{lettered}/{paid}/{priorLeaveUntil}:{priorLeaveReason}/{injuryUntil}";
+        public string Describe() => $"{id}@{tick}/{attackerId}:{attackerName}/L{level}/A{answer}/{lettered}/{paid}/{priorLeaveUntil}:{priorLeaveReason}/{injuryUntil}/{askedBack}";
     }
 
     /// <summary>
@@ -378,7 +384,11 @@ namespace RimPrison
                     else if (key is "RP_Hod_Compensation" or "RP_Hod_Pension") Messages.Message("RP_HodNoFunds".Translate(p.LabelShort), p, MessageTypeDefOf.RejectInput, historical: false);
                     break;
             }
-            if (sc.role != null) TryClose(sc, c);
+            if (sc.role != null)
+            {
+                ReadyForBackAsk(p, sc);
+                TryClose(sc, c);
+            }
         }
 
         /// <summary>
@@ -423,6 +433,35 @@ namespace RimPrison
                 Story.Record(RPChronicleDefOf.RP_Chr_Staff, 1, "RP_Chr_HodBack".Translate(p.LabelShort), p);
             }
             if (c != null) TryClose(sc, c);
+            // (A case answered, and the officer on site: the first time they are, they ask. The case's own flag says whether it has been, so an ordinary arrival after it asks nothing.)
+            ReadyForBackAsk(p, sc);
+        }
+
+        /// <summary>The first case of this officer that was answered and whose request to see the warden is not spent (see <see cref="InjuryCase.askedBack"/>), or null.</summary>
+        public static InjuryCase PendingBackAsk(CompStaff sc)
+        {
+            foreach (InjuryCase c in sc.injuries)
+                if (!c.askedBack && c.answer != AnswerNone) return c;
+            return null;
+        }
+
+        /// <summary>
+        /// The officer is on site after a case that was answered, off its injury leave and off any other: they ask to see the warden (see <see cref="StaffWords.Notify_BackFromInjury"/>), once for each case. The case is
+        /// spent when the request is answered or lapses (<see cref="Notify_BackAskClosed"/>), not when it is raised: one that was outranked (a burnout's) or could not be talked to is raised again by the hour's pass
+        /// (<see cref="StaffWords.HourlyRaise"/>). Called wherever a case is answered or the officer comes back: the answer ("back on the next shift"), the return through the gate, the in-house recovery, the hour.
+        /// There is no age limit: a case from before the flag was kept loads as spent, and a first return is a first return however long the leave.
+        /// </summary>
+        public static void ReadyForBackAsk(Pawn p, CompStaff sc)
+        {
+            if (p is not { Spawned: true } || StaffLives.OnLeave(sc) || PendingBackAsk(sc) is not { } c || InjuryRuns(sc, c)) return;
+            StaffWords.Notify_BackFromInjury(p);
+        }
+
+        /// <summary>The officer's request about their return was answered or lapsed: every answered case of theirs is spent (one request covers them all).</summary>
+        public static void Notify_BackAskClosed(CompStaff sc)
+        {
+            foreach (InjuryCase c in sc.injuries)
+                if (c.answer != AnswerNone) c.askedBack = true;
         }
 
         /// <summary>Hourly, for an officer kept on site whose injury leave ran out (downed, in a medical bed: the commute never sent them home): the leave ends here, as a course's does (see <see cref="StaffTraining.CheckInHouse"/>).</summary>

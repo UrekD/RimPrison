@@ -582,9 +582,15 @@ namespace RimPrison
                     LdFail($"{check}: the second execution on the same table: dead {second.Dead} after {ticked} ticks, {g.stats.executions - executions0} counted (2 expected)");
                     return;
                 }
+                // (The first body may be gone by now - the state shuttle takes the morgue's bodies home while the check ticks, and its cell is free again for the second: that is no fault. A body that has gone has no cell of its own to keep.)
+                IntVec3 firstAt = body.Position;
                 LdTickUntil(() => secondBody.Spawned && !DeathRowSystem.HoldsBody(s.table), 900);
-                if (!secondBody.Spawned || DeathRowSystem.HoldsBody(s.table) || secondBody.Position == body.Position)
-                    LdFail($"{check}: the second body was not moved off the table to a cell of its own (spawned {secondBody.Spawned}, at {secondBody.Position}, the first at {body.Position})");
+                if (!secondBody.Spawned || DeathRowSystem.HoldsBody(s.table))
+                    LdFail($"{check}: the second body was not moved off the table (spawned {secondBody.Spawned}, at {secondBody.Position}, the table at {s.table.Position})");
+                else if (secondBody.Position.GetThingList(map).OfType<Corpse>().Count() != 1 || body.Spawned && secondBody.Position == body.Position)
+                    LdFail($"{check}: the second body was not moved off the table to a cell of its own (at {secondBody.Position} with {secondBody.Position.GetThingList(map).OfType<Corpse>().Count()} bodies on it, the first {(body.Spawned ? "at " + body.Position : "gone from " + firstAt)})");
+                else if (!body.Spawned)
+                    RPLog.Message($"[RimPrison:test] last day: the first body was gone from {firstAt} before the second was moved, the second at {secondBody.Position} (the cell it left)");
             });
         }
 

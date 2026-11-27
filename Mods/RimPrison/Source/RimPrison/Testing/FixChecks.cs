@@ -48,6 +48,7 @@ namespace RimPrison
             private readonly List<Rumour> rumours0;
             private readonly List<WardenAsk> asks0;
             private readonly bool? rumourStart0, rumourTip0, rumourAsk0;
+            private readonly bool hourlyRaiseOff0;
 
             public Rollback(Map map)
             {
@@ -56,6 +57,8 @@ namespace RimPrison
                 // (The asker's dice too: a rumour a check starts has nobody ask to see the warden about it unless the check says so.)
                 (rumourStart0, rumourTip0, rumourAsk0) = (Rumours.ForceStart, Rumours.ForceTip, WardenAsks.ForceAsk);
                 (Rumours.ForceStart, Rumours.ForceTip, WardenAsks.ForceAsk) = (false, false, false);
+                // (And the hour's pass of the requests raises none for an officer in a burnout window: a real officer's would be in a queue a check emptied. The staff word's own checks clear it where the pass is the point.)
+                (hourlyRaiseOff0, StaffWords.HourlyRaiseOff) = (StaffWords.HourlyRaiseOff, true);
                 funds0 = g.ledger.funds;
                 reputation0 = g.reputation;
                 recent0 = g.ledger.recent.ToList();
@@ -167,6 +170,7 @@ namespace RimPrison
                 if (pm0 != null && rumours0 != null) pm0.rumours = rumours0.Select(x => x.Copy()).ToList();
                 if (pm0 != null && asks0 != null) pm0.asks = asks0.Select(x => x.Copy()).ToList();
                 (Rumours.ForceStart, Rumours.ForceTip, WardenAsks.ForceAsk) = (rumourStart0, rumourTip0, rumourAsk0);
+                StaffWords.HourlyRaiseOff = hourlyRaiseOff0;
             }
         }
 

@@ -1349,7 +1349,8 @@ namespace RimPrison
             S31Wound(guest, HediffDefOf.Cut, 12f);
             CompStaff sc = guest.GetComp<CompStaff>();
             int now = Find.TickManager.TicksGame;
-            sc.injuries.Add(new InjuryCase { id = g.story.nextInjuryCaseId++, tick = Mathf.Max(1, now - 9 * HodDay), attackerId = 4242, attackerName = "Seeded Old", level = HurtOnDuty.Lasting, answer = HurtOnDuty.AnswerPension, lettered = true, paid = 1200, priorLeaveUntil = 7, priorLeaveReason = HurtOnDuty.ReasonBurnout, injuryUntil = Mathf.Max(2, now - 4 * HodDay) });
+            // (askedBack false: the key is saved only off its default, true - an old save's case loads spent.)
+            sc.injuries.Add(new InjuryCase { id = g.story.nextInjuryCaseId++, tick = Mathf.Max(1, now - 9 * HodDay), attackerId = 4242, attackerName = "Seeded Old", level = HurtOnDuty.Lasting, answer = HurtOnDuty.AnswerPension, lettered = true, paid = 1200, priorLeaveUntil = 7, priorLeaveReason = HurtOnDuty.ReasonBurnout, injuryUntil = Mathf.Max(2, now - 4 * HodDay), askedBack = false });
             HurtOnDuty.Open(guest, inmate, HurtOnDuty.CauseAssault);
             sc.rushedBackUntilTick = now + 5 * HodDay;
             StaffCommute.Leave(guest);

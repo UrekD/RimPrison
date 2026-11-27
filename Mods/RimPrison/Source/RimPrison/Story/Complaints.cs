@@ -543,7 +543,7 @@ namespace RimPrison
         {
             int prior = sc.complaintsUpheld;
             sc.complaintsUpheld++;
-            sc.lastUpheldTick = Now;
+            sc.lastUpheldTick = sc.lastUpheldRiseTick = Now;
             string how;
             if (prior == 0) how = "RP_Discipline_Warning".Translate().Resolve();
             else if (prior == 1)
@@ -711,7 +711,26 @@ namespace RimPrison
                 {
                     sc.complaintsUpheld--;
                     sc.lastUpheldTick = Now;
+                    // (A reprimand is for a complaint still on the record: the count that fell below the one it was given at is the new mark.)
+                    sc.upheldCountAtLastReprimand = System.Math.Min(sc.upheldCountAtLastReprimand, sc.complaintsUpheld);
                 }
+        }
+
+        /// <summary>Days after an upheld complaint that the warden can still reprimand the officer for it.</summary>
+        public const int ReprimandDays = 7;
+
+        /// <summary>
+        /// A reprimand is on offer (see <see cref="StaffWord"/>): the officer's upheld count is higher than it was when the warden last reprimanded them, and it last went up within <see cref="ReprimandDays"/> days.
+        /// A complaint that has faded takes the count down with it, and the offer with it.
+        /// </summary>
+        public static bool ReprimandOffered(CompStaff sc) =>
+            sc.complaintsUpheld > sc.upheldCountAtLastReprimand && sc.lastUpheldRiseTick >= 0 && Now - sc.lastUpheldRiseTick < ReprimandDays * GenDate.TicksPerDay;
+
+        /// <summary>The reprimand is given: this count is answered, and the complaint's weight on their record fades a day sooner (the month of quiet that takes it off starts a day earlier).</summary>
+        public static void Reprimanded(CompStaff sc)
+        {
+            sc.upheldCountAtLastReprimand = sc.complaintsUpheld;
+            if (sc.lastUpheldTick >= 0) sc.lastUpheldTick -= GenDate.TicksPerDay;
         }
 
         /// <summary>Days an officer's promotion is put off by the complaints against them that were upheld.</summary>

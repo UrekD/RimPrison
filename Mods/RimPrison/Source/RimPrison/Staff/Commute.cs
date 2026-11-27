@@ -275,6 +275,8 @@ namespace RimPrison
                 sc.restPending = false;
             }
             HurtOnDuty.Notify_Returned(p, sc);
+            // (An officer whose burnout countdown runs asks to see the warden as they come in, if they have not already: the window may have opened while they were home.)
+            StaffWords.Notify_Arrived(p, sc);
             if (p.needs?.food != null) p.needs.food.CurLevel = p.needs.food.MaxLevel * 0.9f;
             if (p.needs?.joy != null) p.needs.joy.CurLevel = UnityEngine.Mathf.Max(p.needs.joy.CurLevel, 0.8f);
         }

@@ -250,6 +250,8 @@ namespace RimPrison
             game.stats.promotionsDeclined++;
             sc.passedOverTick = Find.TickManager.TicksGame;
             p.needs?.mood?.thoughts.memories.TryGainMemory(RPCareerDefOf.RP_PassedOver);
+            // (Passed over by the warden's own "not now", not by a letter that timed out: an officer on site asks to see them.)
+            StaffWords.Notify_PassedOver(p);
         }
     }
 }

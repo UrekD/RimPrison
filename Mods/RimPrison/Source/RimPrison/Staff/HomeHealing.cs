@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HarmonyLib;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -17,8 +18,8 @@ namespace RimPrison
     /// are as much older when they come back (one that would have stopped bleeding by then does not bleed again at the gate).</item>
     /// <item>Illnesses they can become immune to (a plain hediff with the immunity comp: flu, plague, wound infection): the severity moves by the comps' rate and the immunity by its own, step by step together (an immunity that
     /// reaches full turns the severity's way, a tend with a duration runs down and helps only while it lasts). The immunity gains at the lying rate (vanilla's resting factor on the gain speed, which the pawn at the gate, standing,
-    /// does not have). The severity never reaches the illness's lethal severity nor its first life-threatening or part-destroying stage, unless they left with more: nobody dies at home (a death off site is lost without a word) or
-    /// has a part destroyed by it. A chronic illness, with no immunity to gain (asthma has the comp and none to gain), is left as it was (its stages can take a vital capacity to nothing inside the severity's own setter, which no clamp on the severity sees).</item>
+    /// does not have). The severity never reaches the illness's lethal severity nor its first life-threatening or part-destroying stage, nor the first stage that would have this pawn down (their pain past their own
+    /// threshold, a consciousness or movement that fails: <see cref="Ceiling(Pawn, Hediff, float)"/>), unless they left with more: nobody dies at home (a death off site is lost without a word), has a part destroyed by it or comes back down. A chronic illness, with no immunity to gain (asthma has the comp and none to gain), is left as it was (its stages can take a vital capacity to nothing inside the severity's own setter, which no clamp on the severity sees).</item>
     /// <item>Not touched: pregnancy, addiction, a drug's high, a timed hediff (shock, sickness), a hediff with a class of its own and anything else that ticks its own way; what ticks for hours (hediff givers, new illnesses, the rest of a
     /// hediff's comps) does not run.</item>
     /// </list>
@@ -67,6 +68,10 @@ namespace RimPrison
             // (Their records of immunity are made before the first step as the health tick makes them: one for each illness they can become immune to.)
             foreach (Hediff h in started.Keys)
                 p.health.immunity.TryAddImmunityRecord(h.def, h.def);
+            // (How far each may go, read once before the first step: the pawn's own pain and capacities as they came in, which only healing lowers.)
+            var ceilings = new Dictionary<Hediff, float>();
+            foreach (KeyValuePair<Hediff, float> kv in started)
+                ceilings[kv.Key] = Ceiling(p, kv.Key, kv.Value);
             int left = away;
             while (left > 0 && !p.Dead)
             {
@@ -74,7 +79,7 @@ namespace RimPrison
                 int dt = Mathf.Min(Mathf.Min(StepTicks, left), NextTendEnd(p.health.hediffSet, started));
                 left -= dt;
                 result.steps++;
-                if (!Step(p, dt, starving, started, ref result)) break;
+                if (!Step(p, dt, starving, started, ceilings, ref result)) break;
             }
             Age(p, away);
             return result;
@@ -143,7 +148,49 @@ namespace RimPrison
             return perDay;
         }
 
-        /// <summary>The most an illness's severity may rise to at home: under its lethal severity and its first life-threatening or part-destroying stage, or what they left with if that was more.</summary>
+        /// <summary>
+        /// The most an illness's severity may rise to at home for this pawn: <see cref="Ceiling(Hediff, float)"/>, and under the first stage above where they left that would have them down (the pain of the stage past their own threshold, a
+        /// consciousness or movement that fails: a wimp is down at a stage that does not touch a tough man, and no stage says so), unless they left down already.
+        /// </summary>
+        public static float Ceiling(Pawn p, Hediff h, float started)
+        {
+            float cap = Ceiling(h, started);
+            if (p.Downed || h.def.stages == null) return cap;
+            foreach (HediffStage stage in h.def.stages)
+                if (stage.minSeverity > started && stage.minSeverity - Margin < cap && DownedAt(p, h, stage.minSeverity))
+                {
+                    cap = stage.minSeverity - Margin;
+                    break;
+                }
+            return Mathf.Max(cap, started);
+        }
+
+        private static readonly AccessTools.FieldRef<Hediff, float> SeverityField = AccessTools.FieldRefAccess<Hediff, float>("severityInt");
+
+        /// <summary>
+        /// Whether the pawn would be down with the illness at <paramref name="severity"/> and all else as it is (vanilla's own question, <see cref="Pawn_HealthTracker.ShouldBeDowned"/>: pain shock, consciousness, moving). The
+        /// severity is put there and back without the setter (which would down them for real), the caches dirtied each way.
+        /// </summary>
+        private static bool DownedAt(Pawn p, Hediff h, float severity)
+        {
+            ref float field = ref SeverityField(h);
+            float was = field;
+            try
+            {
+                field = severity;
+                p.health.hediffSet.DirtyCache();
+                p.health.capacities.Notify_CapacityLevelsDirty();
+                return p.health.ShouldBeDowned();
+            }
+            finally
+            {
+                field = was;
+                p.health.hediffSet.DirtyCache();
+                p.health.capacities.Notify_CapacityLevelsDirty();
+            }
+        }
+
+        /// <summary>The most an illness's severity may rise to at home by its definition: under its lethal severity and its first life-threatening or part-destroying stage, or what they left with if that was more.</summary>
         public static float Ceiling(Hediff h, float started)
         {
             float cap = float.MaxValue;
@@ -155,7 +202,7 @@ namespace RimPrison
         }
 
         /// <summary>One step of <paramref name="dt"/> ticks. False when there is nothing left to move (the rest of the time would change nothing).</summary>
-        private static bool Step(Pawn p, int dt, bool starving, Dictionary<Hediff, float> started, ref Result result)
+        private static bool Step(Pawn p, int dt, bool starving, Dictionary<Hediff, float> started, Dictionary<Hediff, float> ceilings, ref Result result)
         {
             HediffSet set = p.health.hediffSet;
             bool moved = false;
@@ -212,7 +259,7 @@ namespace RimPrison
                     {
                         float perDay = SeverityPerDay((HediffWithComps)h);
                         if (perDay == 0f) continue;
-                        h.Severity = Mathf.Min(h.Severity + perDay * days, Ceiling(h, started[h]));
+                        h.Severity = Mathf.Min(h.Severity + perDay * days, ceilings[h]);
                         moved = true;
                     }
                     var stepped = new HashSet<HediffDef>();

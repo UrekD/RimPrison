@@ -3792,6 +3792,8 @@ namespace RimPrison
             if (Plan == "events" && eventsFired) CheckTrustiesOnce(Find.CurrentMap);
             // The last day's checks on real ticks (LastDayChecks.cs): once, after the trusty checks, so every other check's clock is main's.
             if (Plan == "events" && eventsFired) CheckLastDayTickedOnce(Find.CurrentMap);
+            // The staff word's talk on real ticks (StaffWordChecks.cs): once, after the last day's.
+            if (Plan == "events" && eventsFired) CheckStaffWordTickedOnce(Find.CurrentMap);
             // Hostage plan: two hours in, a guard is taken and nobody answers (see StartHostageSoak).
             if (Plan == "hostage" && !hostageSoakStarted && Find.TickManager.TicksGame - startTick >= 2 * GenDate.TicksPerHour) StartHostageSoak(Find.CurrentMap);
             if (Plan == "hostage" && hostageSoakStarted) WatchHostageSoak(Find.CurrentMap);
@@ -3947,6 +3949,7 @@ namespace RimPrison
             // (The staff at home are not on the map: the time each left at, those on site included.)
             sb.Append($"stafftimes={StaffHomeDescribe(map)} ");
             sb.Append($"hurt={HodDescribe(g, map)} ");
+            sb.Append($"staffword={StaffWords.Describe(map)} ");
             sb.Append($"careers={g.stats.promotions}/{g.stats.promotionsDeclined}/{g.stats.resignations} unitTips={g.stats.unitTips} ");
             sb.Append($"warden={WardenSystem.Describe(g, map)} ");
             sb.Append($"guardposts={GuardPosts.Describe(map)} ");
@@ -4231,6 +4234,8 @@ namespace RimPrison
             SeedCareDetailForReload(map);
             // (After it: the last day's procedures, started by hand and put at their moment with no game tick, so that the seeds above keep what they set: see SeedLastDayCaseForReload.)
             SeedLastDayCaseForReload(map);
+            // (After every seed that picks a guard: its own guard is not one they could pick. It ticks nothing, and adds a request of an officer to the queue the requests' seed made.)
+            SeedStaffWordForReload(map);
             // (The evacuation's drill flag, set only now: nothing ticks between this and the save.)
             MarkEvacuationForSnapshot(map);
             RecordWatchListForReload(map);
@@ -4353,6 +4358,8 @@ namespace RimPrison
             CheckUnitOfficerAfterReload(map);
             // The seeded rumours came back whole, and the map has its own again.
             CheckRumoursAfterReload(map);
+            // The seeded officer of the staff word came back whole (its request is in the queue the next check compares, and is not taken out here).
+            CheckStaffWordAfterReload(map);
             // The seeded requests to see the warden came back whole, and the map has its own again.
             CheckWardenAsksAfterReload(map);
             // The old single session moved into the list; the seeded sessions go (they were never paid for).
@@ -5030,6 +5037,9 @@ namespace RimPrison
             // The last day's real-tick checks run after the trusty checks (CheckLastDayTickedOnce): a run that ends before they ran judged none of them.
             if (Plan == "events" && !lastDayTickedRan)
                 problems.Add($"the last day's checks on real ticks never ran (the trusty checks ran: {trustiesRan}; the stove fire left to the staff: pending {staffFirePending}, lit at {staffFireTick}, out at {staffFireOutTick})");
+            // The staff word's talk runs after the last day's real-tick checks (CheckStaffWordTickedOnce): a run that ends before it ran judged none of it.
+            if (Plan == "events" && !staffWordTickedRan)
+                problems.Add($"the staff word's checks on real ticks never ran to their end (started: {staffWordTickedStarted}; the last day's ran: {lastDayTickedRan})");
             // The stove fire left to the staff: out within a few hours, the stove still standing (fought, not burned out).
             if (Plan == "events")
             {

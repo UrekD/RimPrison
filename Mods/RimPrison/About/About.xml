@@ -17,7 +17,9 @@
   <loadAfter>
     <li>brrainz.harmony</li>
   </loadAfter>
-  <description>Run a prison on the rim, in the spirit of Prison Architect (work in progress).
+  <description>AI-created mod: written by AI coding agents under the direction of one person. Proof of concept, work in progress; use a copy of your save.
+
+Run a prison on the rim, in the spirit of Prison Architect (work in progress).
 
 You are the warden. The state, the penal authority of the settled worlds, sends a shuttle with inmates every day (pirates, raiders, slavers, yayo and flake smugglers, plain thieves) and pays for each one. Build a shuttle pad for it to land on, or it sets down on the nearest clear ground near holding. Your staff keep order, cook, clean, treat, teach and counsel while you paint the prison's zones, set each security level's daily regime, write the policies and keep the books.
 

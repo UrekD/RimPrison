@@ -17,3 +17,6 @@ bin/
 obj/
 /Mods/RimPrison/Assemblies/
 /dist/
+
+# Local Workshop publish settings (login name only)
+/.publish.local

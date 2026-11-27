@@ -2,8 +2,7 @@
 
 > **Proof of concept, work in progress. AI-generated.** The code, tests, art and most of these docs were written by AI
 > coding agents (Claude via Claude Code, with reviews by Claude and GPT models), directed by one person. It passes
-> automated in-game tests in a headless harness, but it has not had a line-by-line human review and is not on the
-> Steam Workshop. Use it on a copy of your save. How it was made and tested, and what was not tested:
+> automated in-game tests in a headless harness, but it has not had a line-by-line human review. Use it on a copy of your save. How it was made and tested, and what was not tested:
 > [docs/HOW-IT-WAS-MADE.md](docs/HOW-IT-WAS-MADE.md).
 >
 > Community-made mod. Not affiliated with or endorsed by Ludeon Studios. RimWorld is © Ludeon Studios. Prison Architect
@@ -301,7 +300,7 @@ duty watches it.
   hires somebody at once for twice the fee.
 - **Working life:** staff work shifts and commute. Their morale changes how well they work. They take training courses
   and breaks in the staff room. A night at home rests them and heals them: a wound closes at the pace of lying down
-  without a bed, an illness runs its course with their immunity (never to the point of death at home), and a handler's
+  without a bed, an illness runs its course with their immunity (never to the point of death, or of collapse, at home), and a handler's
   dog heals with them.
 - **Trouble:** corruption, burnout and memories of danger.
 - **Hurt on duty:** an officer put down by an inmate is a case. A minor injury is a paid day off; a serious or lasting
@@ -348,6 +347,16 @@ duty watches it.
   word with them, or the walk of their wing for a rumour). Answered in person it does more than a plain word or walk -
   more trust and calm by a word, twice the trust on a walk - and the reason's own: the witness tells you they were
   threatened, the doubter is heard out as the chaplain would, the rumour's source is named and whether it holds.
+
+- **A word with an officer:** the same "a word" order takes a member of staff on site: praise (a lift for a few days, once
+  a week), a reprimand after an upheld complaint (a sting, and the complaint fades a day sooner), or "what's wrong?"
+  (their three worst troubles and their morale). An officer who was left to sink after a burnout warning resigns at the
+  first midnight in four days that finds them miserable: the staff record says "burnt out - at risk tonight" or the days
+  of risk left, and "what's wrong?" is a try, once for each burnout, at talking them round (your Social decides). The
+  officer stands for the talk, and a talk they are called away from (an alarm they would be sent to, a fight, an escape) says and
+  costs nothing. Officers ask to see you too -
+  back from an injury, passed over for a promotion, seven nights running, burnt out and left to sink - in the same
+  list as the inmates' (the prison panel, Intel); a word answers it. The Staff tab's row tooltip shows morale.
 
 ![The warden's three orders, and a word with an inmate](docs/screenshots/warden-word.jpg)
 
@@ -511,7 +520,8 @@ Requirements: .NET SDK 10 (the mod targets `net10.0`), NuGet access for `Lib.Har
 | `make build` | builds the mod into `Mods/RimPrison/Assemblies/` |
 | `make lint` | checks every def field and reference against the game's types (no game run) |
 | `make link` | symlinks `Mods/RimPrison` into the game's `Mods/` folder so the game loads this checkout |
-| `make dist` | writes `dist/RimPrison/` and `dist/RimPrison.zip` (override with `DIST_DIR=`) |
+| `make dist` | writes `dist/RimPrison/` and `dist/RimPrison.zip` (override with `DIST_DIR=`); only when something changed |
+| `make publish` | uploads to the Steam Workshop: asks for the Steam login once (kept in the gitignored `.publish.local`), then SteamCMD asks for the password and Steam Guard code; uses a working `steamcmd` or the `steamcmd/steamcmd` Docker image (`make publish-dry` prints the upload without sending it; `CHANGENOTE=` sets the change note) |
 | `make clean` | removes build output |
 
 ## Testing

@@ -507,22 +507,21 @@ namespace RimPrison
         /// <summary>The width of a request row's "Go" and of its hours.</summary>
         private const float AskGoW = 50f, AskHoursW = 44f;
 
-        /// <summary>One request to see the warden: who, why, the hours it has left, and "Go" (the word with them, or the walk of their wing for a rumour; off with the reason when the warden cannot).</summary>
+        /// <summary>One request to see the warden (an inmate's or an officer's): who, why, the hours it has left, and "Go" (the word with them, or the walk of their wing for a rumour; for an officer the word's menu, no walk; off with the reason when the warden cannot).</summary>
         private static void DrawAsk(Rect col, ref float y, WardenAsk a, Pawn p, Map map, Pawn warden, List<PrisonZoneDef> wings, int now)
         {
             var row = new Rect(col.x, y, col.width, 22f);
-            string reason = WardenAsks.ReasonText(map, p, p.Inmate(), a);
+            (string reason, int hours, string why, string goTip) = WardenAsks.Row(map, warden, a, p, wings, now);
             var body = new Rect(row.x, row.y, row.width - AskGoW - AskHoursW - 4f, 22f);
             Widgets.Label(new Rect(body.x, body.y, 120f, 22f), p.LabelShortCap.Truncate(118f));
             GUI.color = PrisonHUD.Warn;
             Widgets.Label(new Rect(body.x + 124f, body.y, body.width - 124f, 22f), reason.Truncate(body.width - 126f));
             GUI.color = Color.white;
-            NextColumn(new Rect(row.x, row.y, row.width - AskGoW - 4f, 22f), AskHoursW, "RP_IntelAskHours".Translate(WardenAsks.HoursLeft(a, now)));
-            TooltipHandler.TipRegion(body, "RP_IntelTip_Ask".Translate(p.LabelShortCap, reason, WardenAsks.HoursLeft(a, now)).Resolve());
+            NextColumn(new Rect(row.x, row.y, row.width - AskGoW - 4f, 22f), AskHoursW, "RP_IntelAskHours".Translate(hours));
+            TooltipHandler.TipRegion(body, "RP_IntelTip_Ask".Translate(p.LabelShortCap, reason, hours).Resolve());
             Click(body, p);
             var go = new Rect(row.xMax - AskGoW, row.y + 1f, AskGoW, 20f);
-            string why = WardenAsks.GoUnready(warden, a, p, wings);
-            TooltipHandler.TipRegion(go, why ?? (a.reason == WardenAskReason.Rumour ? "RP_IntelAskGoWalkTip" : "RP_IntelAskGoWordTip").Translate(p.LabelShort).Resolve());
+            TooltipHandler.TipRegion(go, goTip);
             if (Widgets.ButtonText(go, "RP_IntelAskGo".Translate(), active: why == null) && why == null) WardenAsks.Go(warden, a, p, wings);
             y += 22f;
         }

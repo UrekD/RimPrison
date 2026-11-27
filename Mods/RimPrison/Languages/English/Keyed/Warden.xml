@@ -45,8 +45,8 @@
   <RP_Chr_WardenWalked>{0} walked the {1} (inmates met: {2}).</RP_Chr_WardenWalked>
 
   <!-- A word with an inmate -->
-  <RP_WardenWordGizmo>A word with an inmate</RP_WardenWordGizmo>
-  <RP_WardenWordGizmoDesc>Pick an inmate. The warden goes to them and talks, about their goal if the warden knows of one, about informing, about where they stand before a hearing, or just a few words. One word with each inmate a day. Ready again {0} h after.</RP_WardenWordGizmoDesc>
+  <RP_WardenWordGizmo>A word</RP_WardenWordGizmo>
+  <RP_WardenWordGizmoDesc>Pick an inmate. The warden goes to them and talks, about their goal if the warden knows of one, about informing, about where they stand before a hearing, or just a few words. One word with each inmate a day. Or pick a member of staff on site, for praise, a reprimand after an upheld complaint, or "what's wrong?". Ready again {0} h after.</RP_WardenWordGizmoDesc>
   <RP_WardenWord_Chat>A few words</RP_WardenWord_Chat>
   <RP_WardenWord_ChatDesc>Trust, and a little calm.</RP_WardenWord_ChatDesc>
   <RP_WardenWord_Goal>Back their goal to {0}</RP_WardenWord_Goal>

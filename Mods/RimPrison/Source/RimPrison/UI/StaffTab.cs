@@ -143,6 +143,8 @@ namespace RimPrison
                     TooltipHandler.TipRegion(pin, "RP_ShiftPinTip".Translate());
                 }
                 var click = new Rect(row.x, row.y, 680f, row.height);
+                // (The morale band, the burnout countdown and any request to see the warden: worked out for the row under the mouse only.)
+                if (Mouse.IsOver(click)) TooltipHandler.TipRegion(click, StaffWords.RowTip(p, sc));
                 if (p.Spawned && Widgets.ButtonInvisible(click)) CameraJumper.TryJumpAndSelect(p);
                 y += 38f;
             }

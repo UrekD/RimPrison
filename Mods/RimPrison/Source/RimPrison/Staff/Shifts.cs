@@ -78,6 +78,8 @@ namespace RimPrison
             sc.nightsRun = sc.lastNightDay == day - 1 ? sc.nightsRun + 1 : 1;
             sc.lastNightDay = day;
             if (sc.nightsRun >= Roster.NightsAgainAfter) StaffMorale.NightsAgain(p);
+            // (The first night the run is that long, and not every night after: an officer on site asks to see the warden about it.)
+            if (sc.nightsRun == Roster.NightsAgainAfter) StaffWords.Notify_NightsRun(p);
         }
 
         /// <summary>

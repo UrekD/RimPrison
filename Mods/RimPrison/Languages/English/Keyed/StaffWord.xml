@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <!-- A word with an officer, and the officers who ask (Staff/StaffWord.cs). No capital letter may follow a colon here (the game capitalises it): a dash or a comma. -->
+
+  <!-- The words -->
+  <RP_StaffWord_Praise>Praise their work</RP_StaffWord_Praise>
+  <RP_StaffWord_PraiseDesc>Said to their face - a lift in spirits for a few days, and a little more integrity. Once in {0} days for each officer, and not for one who was left to sink (a word is not a cure).</RP_StaffWord_PraiseDesc>
+  <RP_StaffWord_Reprimand>Reprimand them</RP_StaffWord_Reprimand>
+  <RP_StaffWord_ReprimandDesc>For an upheld complaint of the last week. It stings for two days, and the complaint's weight on their record fades a day sooner. No paperwork and no suspension.</RP_StaffWord_ReprimandDesc>
+  <RP_StaffWord_Wrong>"What's wrong?"</RP_StaffWord_Wrong>
+  <RP_StaffWord_WrongDesc>Ask what weighs on them. They name their three worst troubles and the state of their morale. For an officer who was left to sink, a try at talking them round, once - the warden's Social decides.</RP_StaffWord_WrongDesc>
+  <RP_StaffWord_Why_Burnout>{0} was left to sink and is not to be won back with a compliment</RP_StaffWord_Why_Burnout>
+  <RP_StaffWord_Why_PraisedThisWeek>you praised {0} this week</RP_StaffWord_Why_PraisedThisWeek>
+  <RP_StaffWord_Busy>{0} cannot be spared for a word just now.</RP_StaffWord_Busy>
+
+  <!-- What was said -->
+  <RP_StaffWord_Praised>{0} was told they were doing good work.</RP_StaffWord_Praised>
+  <RP_StaffWord_Reprimanded>{0} was told plainly what the complaint said. It will weigh a day less on the record.</RP_StaffWord_Reprimanded>
+  <RP_StaffWord_WrongTold>{0} said what is weighing on them - {1}. Their morale is {2}.</RP_StaffWord_WrongTold>
+  <RP_StaffWord_WrongNothing>{0} said there is nothing much on their mind. Their morale is {1}.</RP_StaffWord_WrongNothing>
+  <RP_StaffWord_WrongWon>The warden talked {0} round. They will stay.</RP_StaffWord_WrongWon>
+  <RP_StaffWord_WrongFailed>The warden could not talk {0} round. They are still thinking of going.</RP_StaffWord_WrongFailed>
+  <RP_StaffWord_WrongSpent>{0} has said all there is to say about it.</RP_StaffWord_WrongSpent>
+  <RP_Chr_StaffPraised>{0} praised {1}.</RP_Chr_StaffPraised>
+  <RP_Chr_StaffReprimanded>{0} reprimanded {1} over a complaint.</RP_Chr_StaffReprimanded>
+  <RP_Chr_StaffTalkedRound>{0} talked {1} out of leaving.</RP_Chr_StaffTalkedRound>
+
+  <!-- Morale and burnout on the record, and the Staff tab's row tip -->
+  <RP_StaffMoraleBand_High>good</RP_StaffMoraleBand_High>
+  <RP_StaffMoraleBand_Steady>fair</RP_StaffMoraleBand_Steady>
+  <RP_StaffMoraleBand_Low>low</RP_StaffMoraleBand_Low>
+  <RP_StaffMoraleBand_Demoralised>breaking</RP_StaffMoraleBand_Demoralised>
+  <RP_StaffBurnout_AtRisk>Burnt out - at risk tonight</RP_StaffBurnout_AtRisk>
+  <RP_StaffBurnout_Days>Burnt out - {0} day(s) of risk left</RP_StaffBurnout_Days>
+  <RP_StaffRowMorale>Morale - {0}</RP_StaffRowMorale>
+  <RP_StaffRowAsks>Asks to see the warden - {0}</RP_StaffRowAsks>
+
+  <!-- The officers who ask -->
+  <RP_Ask_Staff_Burnout>burnt out and asks to be heard - {0} day(s) of risk left</RP_Ask_Staff_Burnout>
+  <RP_Ask_Staff_Back>back from an injury, asks for a word</RP_Ask_Staff_Back>
+  <RP_Ask_Staff_PassedOver>passed over for promotion, asks why</RP_Ask_Staff_PassedOver>
+  <RP_Ask_Staff_Nights>{0} nights running, asks for a word</RP_Ask_Staff_Nights>
+  <RP_IntelAskGoStaffTip>The warden goes to {0} for a word (choose what to say). A word of any kind answers the request, and a small good memory for being heard goes with it. A burnt-out officer's request is answered only by "what's wrong?".</RP_IntelAskGoStaffTip>
+</LanguageData>
